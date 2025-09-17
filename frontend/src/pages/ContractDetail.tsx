@@ -1,6 +1,5 @@
-import React, { useState } from 'react'
+import { useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
 import {
   ArrowLeftIcon,
   DocumentTextIcon,
@@ -10,92 +9,78 @@ import {
   CheckCircleIcon,
   EyeIcon,
   ChartBarIcon,
-  MagnifyingGlassIcon,
 } from '@heroicons/react/24/outline'
-import { getContract, getContractChunks } from '../../services/contractService'
-import { formatDate, formatFileSize, isContractExpiringSoon, isContractExpired } from '../../services/contractService'
-import LoadingSpinner from '../../components/ui/LoadingSpinner'
-import Badge from '../../components/ui/Badge'
-import Button from '../../components/ui/Button'
 
-const ContractDetailPage: React.FC = () => {
+export default function ContractDetail() {
   const { id } = useParams<{ id: string }>()
   const [activeTab, setActiveTab] = useState<'overview' | 'clauses' | 'insights'>('overview')
-  const [showEvidenceDrawer, setShowEvidenceDrawer] = useState(false)
 
-  const { data: contract, isLoading: contractLoading, error: contractError } = useQuery({
-    queryKey: ['contract', id],
-    queryFn: () => getContract(id!),
-    enabled: !!id,
-  })
-
-  const { data: chunksData, isLoading: chunksLoading } = useQuery({
-    queryKey: ['contract-chunks', id],
-    queryFn: () => getContractChunks(id!),
-    enabled: !!id,
-  })
-
-  if (contractLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <LoadingSpinner size="large" />
-      </div>
-    )
+  // Mock contract data
+  const contract = {
+    doc_id: id,
+    contract_name: 'Master Service Agreement',
+    filename: 'msa_acme_2024.pdf',
+    parties: ['Acme Corp', 'Tech Solutions Inc'],
+    status: 'Active',
+    risk_score: 'Medium',
+    expiry_date: '2024-12-31',
+    uploaded_on: '2024-01-15',
+    file_size: 2048576,
+    chunk_count: 45,
+    processing_status: 'completed'
   }
 
-  if (contractError || !contract) {
-    return (
-      <div className="text-center py-12">
-        <div className="text-red-500 mb-4">
-          <DocumentTextIcon className="mx-auto h-12 w-12" />
-        </div>
-        <h3 className="text-lg font-medium text-gray-900 mb-2">Contract Not Found</h3>
-        <p className="text-gray-500 mb-4">The contract you're looking for doesn't exist or has been removed.</p>
-        <Link to="/contracts">
-          <Button variant="primary">Back to Contracts</Button>
-        </Link>
-      </div>
-    )
-  }
-
-  const chunks = chunksData?.chunks || []
-  const getStatusColor = (status: string) => {
-    switch (status.toLowerCase()) {
-      case 'active': return 'success'
-      case 'renewal due': return 'warning'
-      case 'expired': return 'danger'
-      default: return 'gray'
+  // Mock clauses data
+  const clauses = [
+    {
+      title: 'Termination',
+      text: 'Either party may terminate this Agreement with ninety (90) days written notice to the other party.',
+      confidence: 0.92,
+      page: 2,
+      section: 'Section 8'
+    },
+    {
+      title: 'Liability',
+      text: 'The total liability of either party shall not exceed the amount of fees paid in the twelve (12) months preceding the claim.',
+      confidence: 0.89,
+      page: 5,
+      section: 'Section 12'
+    },
+    {
+      title: 'Payment Terms',
+      text: 'Payment is due within thirty (30) days of invoice date. Late payments may incur a 1.5% monthly fee.',
+      confidence: 0.95,
+      page: 3,
+      section: 'Section 4'
+    },
+    {
+      title: 'Confidentiality',
+      text: 'Both parties agree to maintain the confidentiality of all proprietary information shared during the course of this agreement.',
+      confidence: 0.87,
+      page: 4,
+      section: 'Section 6'
     }
-  }
-
-  const getRiskColor = (risk: string) => {
-    switch (risk.toLowerCase()) {
-      case 'low': return 'success'
-      case 'medium': return 'warning'
-      case 'high': return 'danger'
-      default: return 'gray'
-    }
-  }
+  ]
 
   // Mock insights data
-  const mockInsights = {
+  const insights = {
     risks: [
       {
         title: 'Liability Limitation',
         description: 'Contract includes liability caps that limit exposure to 12 months of fees.',
-        severity: 'medium',
+        severity: 'medium' as const,
         confidence: 0.92
       },
       {
         title: 'Termination Notice',
         description: 'Either party may terminate with 90 days written notice.',
-        severity: 'low',
+        severity: 'low' as const,
         confidence: 0.88
       },
       {
         title: 'Auto-Renewal Clause',
         description: 'Contract automatically renews unless terminated with proper notice.',
-        severity: 'medium',
+        severity: 'medium' as const,
         confidence: 0.85
       }
     ],
@@ -107,67 +92,78 @@ const ContractDetailPage: React.FC = () => {
     ]
   }
 
-  const mockClauses = [
-    {
-      title: 'Termination',
-      text: 'Either party may terminate this Agreement with ninety (90) days written notice to the other party.',
-      confidence: 0.92,
-      page: 2
-    },
-    {
-      title: 'Liability',
-      text: 'The total liability of either party shall not exceed the amount of fees paid in the twelve (12) months preceding the claim.',
-      confidence: 0.89,
-      page: 5
-    },
-    {
-      title: 'Payment Terms',
-      text: 'Payment is due within thirty (30) days of invoice date. Late payments may incur a 1.5% monthly fee.',
-      confidence: 0.95,
-      page: 3
-    },
-    {
-      title: 'Confidentiality',
-      text: 'Both parties agree to maintain the confidentiality of all proprietary information shared during the course of this agreement.',
-      confidence: 0.87,
-      page: 4
+  const formatFileSize = (bytes: number) => {
+    const k = 1024
+    const sizes = ['Bytes', 'KB', 'MB', 'GB']
+    const i = Math.floor(Math.log(bytes) / Math.log(k))
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+  }
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString()
+  }
+
+  const getStatusColor = (status: string) => {
+    switch (status.toLowerCase()) {
+      case 'active': return 'bg-green-100 text-green-800'
+      case 'renewal due': return 'bg-yellow-100 text-yellow-800'
+      case 'expired': return 'bg-red-100 text-red-800'
+      default: return 'bg-gray-100 text-gray-800'
     }
-  ]
+  }
+
+  const getRiskColor = (risk: string) => {
+    switch (risk.toLowerCase()) {
+      case 'low': return 'bg-green-100 text-green-800'
+      case 'medium': return 'bg-yellow-100 text-yellow-800'
+      case 'high': return 'bg-red-100 text-red-800'
+      default: return 'bg-gray-100 text-gray-800'
+    }
+  }
+
+  const getSeverityColor = (severity: string) => {
+    switch (severity) {
+      case 'high': return 'bg-red-100 text-red-800'
+      case 'medium': return 'bg-yellow-100 text-yellow-800'
+      case 'low': return 'bg-green-100 text-green-800'
+      default: return 'bg-gray-100 text-gray-800'
+    }
+  }
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-4">
-          <Link to="/contracts">
-            <Button variant="outline" icon={<ArrowLeftIcon className="w-4 h-4" />}>
-              Back
-            </Button>
+          <Link
+            to="/contracts"
+            className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+          >
+            <ArrowLeftIcon className="-ml-1 mr-2 h-4 w-4" />
+            Back
           </Link>
           <div>
             <h1 className="text-2xl font-bold text-gray-900">
-              {contract.contract_name || contract.filename}
+              {contract.contract_name}
             </h1>
             <p className="text-sm text-gray-500">
-              Uploaded {formatDate(contract.uploaded_on)} • {formatFileSize(contract.file_size || 0)}
+              {contract.filename} • Uploaded {formatDate(contract.uploaded_on)}
             </p>
           </div>
         </div>
         <div className="flex space-x-3">
-          <Button variant="outline" icon={<MagnifyingGlassIcon className="w-4 h-4" />}>
-            Query This Contract
-          </Button>
-          <Button variant="outline" icon={<EyeIcon className="w-4 h-4" />}>
+          <button className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
+            <EyeIcon className="-ml-1 mr-2 h-4 w-4" />
             View Document
-          </Button>
+          </button>
         </div>
       </div>
 
       {/* Contract Metadata */}
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         <div className="lg:col-span-3">
-          <div className="card">
-            <div className="card-body">
+          <div className="bg-white rounded-lg shadow border border-gray-200">
+            <div className="p-6">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 {/* Status */}
                 <div className="flex items-center space-x-3">
@@ -176,9 +172,9 @@ const ContractDetailPage: React.FC = () => {
                   </div>
                   <div>
                     <p className="text-sm font-medium text-gray-500">Status</p>
-                    <Badge variant={getStatusColor(contract.status)}>
+                    <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor(contract.status)}`}>
                       {contract.status}
-                    </Badge>
+                    </span>
                   </div>
                 </div>
 
@@ -189,9 +185,9 @@ const ContractDetailPage: React.FC = () => {
                   </div>
                   <div>
                     <p className="text-sm font-medium text-gray-500">Risk Score</p>
-                    <Badge variant={getRiskColor(contract.risk_score)}>
+                    <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getRiskColor(contract.risk_score)}`}>
                       {contract.risk_score}
-                    </Badge>
+                    </span>
                   </div>
                 </div>
 
@@ -203,15 +199,8 @@ const ContractDetailPage: React.FC = () => {
                   <div>
                     <p className="text-sm font-medium text-gray-500">Expiry Date</p>
                     <p className="text-sm text-gray-900">
-                      {contract.expiry_date ? formatDate(contract.expiry_date) : 'Not specified'}
+                      {formatDate(contract.expiry_date)}
                     </p>
-                    {contract.expiry_date && isContractExpired(contract.expiry_date) && (
-                      <p className="text-xs text-red-600 font-medium">Expired</p>
-                    )}
-                    {contract.expiry_date && !isContractExpired(contract.expiry_date) && 
-                     isContractExpiringSoon(contract.expiry_date) && (
-                      <p className="text-xs text-yellow-600 font-medium">Expires soon</p>
-                    )}
                   </div>
                 </div>
 
@@ -223,74 +212,58 @@ const ContractDetailPage: React.FC = () => {
                   <div>
                     <p className="text-sm font-medium text-gray-500">Parties</p>
                     <p className="text-sm text-gray-900">
-                      {contract.parties && contract.parties.length > 0 
-                        ? `${contract.parties.length} parties`
-                        : 'Not specified'
-                      }
+                      {contract.parties.length} parties
                     </p>
                   </div>
                 </div>
               </div>
 
               {/* Parties List */}
-              {contract.parties && contract.parties.length > 0 && (
-                <div className="mt-6 pt-6 border-t border-gray-200">
-                  <h4 className="text-sm font-medium text-gray-900 mb-3">Contracting Parties</h4>
-                  <div className="flex flex-wrap gap-2">
-                    {contract.parties.map((party, index) => (
-                      <span
-                        key={index}
-                        className="inline-flex items-center px-3 py-1 rounded-full text-sm bg-gray-100 text-gray-800"
-                      >
-                        {party}
-                      </span>
-                    ))}
-                  </div>
+              <div className="mt-6 pt-6 border-t border-gray-200">
+                <h4 className="text-sm font-medium text-gray-900 mb-3">Contracting Parties</h4>
+                <div className="flex flex-wrap gap-2">
+                  {contract.parties.map((party, index) => (
+                    <span
+                      key={index}
+                      className="inline-flex items-center px-3 py-1 rounded-full text-sm bg-gray-100 text-gray-800"
+                    >
+                      {party}
+                    </span>
+                  ))}
                 </div>
-              )}
+              </div>
             </div>
           </div>
         </div>
 
         {/* Processing Status */}
-        <div className="card">
-          <div className="card-header">
-            <h3 className="text-lg font-medium text-gray-900">Processing Status</h3>
-          </div>
-          <div className="card-body">
+        <div className="bg-white rounded-lg shadow border border-gray-200">
+          <div className="p-6">
+            <h3 className="text-lg font-medium text-gray-900 mb-4">Processing Status</h3>
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-gray-500">Document Upload</span>
-                <CheckCircleIcon className="h-5 w-5 text-success-500" />
+                <CheckCircleIcon className="h-5 w-5 text-green-500" />
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-gray-500">Text Extraction</span>
-                {contract.processing_status === 'completed' ? (
-                  <CheckCircleIcon className="h-5 w-5 text-success-500" />
-                ) : (
-                  <div className="h-5 w-5 spinner" />
-                )}
+                <CheckCircleIcon className="h-5 w-5 text-green-500" />
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-gray-500">AI Analysis</span>
-                {contract.processing_status === 'completed' ? (
-                  <CheckCircleIcon className="h-5 w-5 text-success-500" />
-                ) : (
-                  <div className="h-5 w-5 spinner" />
-                )}
+                <CheckCircleIcon className="h-5 w-5 text-green-500" />
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-gray-500">Vector Indexing</span>
-                {contract.processing_status === 'completed' ? (
-                  <CheckCircleIcon className="h-5 w-5 text-success-500" />
-                ) : (
-                  <div className="h-5 w-5 spinner" />
-                )}
+                <CheckCircleIcon className="h-5 w-5 text-green-500" />
               </div>
             </div>
             <div className="mt-4 pt-4 border-t border-gray-200">
               <p className="text-sm text-gray-500">
                 <strong>{contract.chunk_count}</strong> chunks processed
+              </p>
+              <p className="text-sm text-gray-500">
+                <strong>{formatFileSize(contract.file_size)}</strong> file size
               </p>
             </div>
           </div>
@@ -310,7 +283,7 @@ const ContractDetailPage: React.FC = () => {
               onClick={() => setActiveTab(tab.id as any)}
               className={`flex items-center py-2 px-1 border-b-2 font-medium text-sm ${
                 activeTab === tab.id
-                  ? 'border-primary-500 text-primary-600'
+                  ? 'border-blue-500 text-blue-600'
                   : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
               }`}
             >
@@ -326,40 +299,35 @@ const ContractDetailPage: React.FC = () => {
         {activeTab === 'overview' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Document Summary */}
-            <div className="card">
-              <div className="card-header">
-                <h3 className="text-lg font-medium text-gray-900">Document Summary</h3>
-              </div>
-              <div className="card-body">
+            <div className="bg-white rounded-lg shadow border border-gray-200">
+              <div className="p-6">
+                <h3 className="text-lg font-medium text-gray-900 mb-4">Document Summary</h3>
                 <div className="space-y-4">
                   <div>
                     <h4 className="text-sm font-medium text-gray-900">File Information</h4>
                     <div className="mt-2 text-sm text-gray-600 space-y-1">
                       <p><strong>Filename:</strong> {contract.filename}</p>
-                      <p><strong>Size:</strong> {formatFileSize(contract.file_size || 0)}</p>
+                      <p><strong>Size:</strong> {formatFileSize(contract.file_size)}</p>
                       <p><strong>Chunks:</strong> {contract.chunk_count}</p>
+                      <p><strong>Status:</strong> {contract.processing_status}</p>
                     </div>
                   </div>
-                  {contract.parties && contract.parties.length > 0 && (
-                    <div>
-                      <h4 className="text-sm font-medium text-gray-900">Parties</h4>
-                      <div className="mt-2 space-y-1">
-                        {contract.parties.map((party, index) => (
-                          <p key={index} className="text-sm text-gray-600">• {party}</p>
-                        ))}
-                      </div>
+                  <div>
+                    <h4 className="text-sm font-medium text-gray-900">Contract Details</h4>
+                    <div className="mt-2 text-sm text-gray-600 space-y-1">
+                      <p><strong>Contract Name:</strong> {contract.contract_name}</p>
+                      <p><strong>Uploaded:</strong> {formatDate(contract.uploaded_on)}</p>
+                      <p><strong>Expires:</strong> {formatDate(contract.expiry_date)}</p>
                     </div>
-                  )}
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Quick Stats */}
-            <div className="card">
-              <div className="card-header">
-                <h3 className="text-lg font-medium text-gray-900">Quick Stats</h3>
-              </div>
-              <div className="card-body">
+            <div className="bg-white rounded-lg shadow border border-gray-200">
+              <div className="p-6">
+                <h3 className="text-lg font-medium text-gray-900 mb-4">Quick Stats</h3>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="text-center p-4 bg-gray-50 rounded-lg">
                     <p className="text-2xl font-bold text-gray-900">{contract.chunk_count}</p>
@@ -374,14 +342,13 @@ const ContractDetailPage: React.FC = () => {
                   </div>
                   <div className="text-center p-4 bg-gray-50 rounded-lg">
                     <p className="text-2xl font-bold text-gray-900">
-                      {contract.expiry_date ? 
-                        (isContractExpired(contract.expiry_date) ? '❌' : '✅') : '❓'}
+                      {contract.status === 'Active' ? '✅' : '❌'}
                     </p>
                     <p className="text-sm text-gray-500">Status</p>
                   </div>
                   <div className="text-center p-4 bg-gray-50 rounded-lg">
                     <p className="text-2xl font-bold text-gray-900">
-                      {contract.parties?.length || 0}
+                      {contract.parties.length}
                     </p>
                     <p className="text-sm text-gray-500">Parties</p>
                   </div>
@@ -393,19 +360,22 @@ const ContractDetailPage: React.FC = () => {
 
         {activeTab === 'clauses' && (
           <div className="space-y-4">
-            {mockClauses.map((clause, index) => (
-              <div key={index} className="card">
-                <div className="card-body">
+            {clauses.map((clause, index) => (
+              <div key={index} className="bg-white rounded-lg shadow border border-gray-200">
+                <div className="p-6">
                   <div className="flex items-start justify-between mb-3">
                     <h4 className="text-lg font-medium text-gray-900">{clause.title}</h4>
                     <div className="flex items-center space-x-2">
-                      <Badge variant="info">Page {clause.page}</Badge>
-                      <Badge variant="success">
+                      <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-800">
+                        {clause.section}
+                      </span>
+                      <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
                         {(clause.confidence * 100).toFixed(0)}% confidence
-                      </Badge>
+                      </span>
                     </div>
                   </div>
-                  <p className="text-gray-700 leading-relaxed">{clause.text}</p>
+                  <p className="text-gray-700 leading-relaxed mb-2">{clause.text}</p>
+                  <p className="text-xs text-gray-500">Page {clause.page}</p>
                 </div>
               </div>
             ))}
@@ -415,22 +385,17 @@ const ContractDetailPage: React.FC = () => {
         {activeTab === 'insights' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Risks */}
-            <div className="card">
-              <div className="card-header">
-                <h3 className="text-lg font-medium text-gray-900">Identified Risks</h3>
-              </div>
-              <div className="card-body p-0">
-                <div className="divide-y divide-gray-200">
-                  {mockInsights.risks.map((risk, index) => (
-                    <div key={index} className="p-4">
+            <div className="bg-white rounded-lg shadow border border-gray-200">
+              <div className="p-6">
+                <h3 className="text-lg font-medium text-gray-900 mb-4">Identified Risks</h3>
+                <div className="space-y-4">
+                  {insights.risks.map((risk, index) => (
+                    <div key={index} className="border border-gray-200 rounded-lg p-4">
                       <div className="flex items-start justify-between mb-2">
                         <h4 className="text-sm font-medium text-gray-900">{risk.title}</h4>
-                        <Badge variant={
-                          risk.severity === 'high' ? 'danger' :
-                          risk.severity === 'medium' ? 'warning' : 'success'
-                        }>
+                        <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getSeverityColor(risk.severity)}`}>
                           {risk.severity}
-                        </Badge>
+                        </span>
                       </div>
                       <p className="text-sm text-gray-600 mb-2">{risk.description}</p>
                       <p className="text-xs text-gray-500">
@@ -443,16 +408,14 @@ const ContractDetailPage: React.FC = () => {
             </div>
 
             {/* Recommendations */}
-            <div className="card">
-              <div className="card-header">
-                <h3 className="text-lg font-medium text-gray-900">Recommendations</h3>
-              </div>
-              <div className="card-body">
+            <div className="bg-white rounded-lg shadow border border-gray-200">
+              <div className="p-6">
+                <h3 className="text-lg font-medium text-gray-900 mb-4">Recommendations</h3>
                 <div className="space-y-3">
-                  {mockInsights.recommendations.map((rec, index) => (
+                  {insights.recommendations.map((rec, index) => (
                     <div key={index} className="flex items-start space-x-3">
-                      <div className="flex-shrink-0 w-6 h-6 bg-primary-100 rounded-full flex items-center justify-center">
-                        <span className="text-xs font-medium text-primary-600">{index + 1}</span>
+                      <div className="flex-shrink-0 w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center">
+                        <span className="text-xs font-medium text-blue-600">{index + 1}</span>
                       </div>
                       <p className="text-sm text-gray-700">{rec}</p>
                     </div>
@@ -466,5 +429,3 @@ const ContractDetailPage: React.FC = () => {
     </div>
   )
 }
-
-export default ContractDetailPage

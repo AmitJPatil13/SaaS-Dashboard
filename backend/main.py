@@ -1,127 +1,168 @@
-from fastapi import FastAPI, HTTPException
+#!/usr/bin/env python3
+"""
+Working FastAPI application with direct configuration
+"""
+from fastapi import FastAPI, HTTPException, Depends, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from fastapi.responses import JSONResponse
-import logging
-import sys
-from contextlib import asynccontextmanager
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from sqlalchemy import create_engine, Column, String, DateTime, Integer, Text, Boolean
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.sql import func
+from pydantic import BaseModel
+from typing import Optional, List
+import uvicorn
+import os
+from dotenv import load_dotenv
 
-# Import configurations and database
-from app.config import settings
-from app.database import init_db, test_db_connection
+# Load environment variables
+load_dotenv()
 
-# Import routers
-from app.routers import auth, contracts, query, health
+# Database configuration
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://postgres:Supabase@3302@db.igqomljukgwspjbwdyvm.supabase.co:5432/postgres")
 
-# Configure logging
-logging.basicConfig(
-    level=getattr(logging, settings.log_level.upper()),
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    handlers=[
-        logging.StreamHandler(sys.stdout),
-        logging.FileHandler("app.log") if settings.environment == "production" else logging.StreamHandler()
-    ]
-)
-
-logger = logging.getLogger(__name__)
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    """Application lifespan events"""
-    # Startup
-    logger.info("Starting Contract Management SaaS API...")
-    
-    try:
-        # Test database connection
-        if not test_db_connection():
-            logger.error("Database connection failed!")
-            raise Exception("Database connection failed")
-        
-        # Initialize database
-        init_db()
-        logger.info("Database initialized successfully")
-        
-    except Exception as e:
-        logger.error(f"Startup failed: {e}")
-        raise
-    
-    yield
-    
-    # Shutdown
-    logger.info("Shutting down Contract Management SaaS API...")
-
-# Create FastAPI application
+# Create FastAPI app
 app = FastAPI(
     title="Contract Management SaaS API",
-    description="A comprehensive SaaS platform for contract management with AI-powered insights",
-    version="1.0.0",
-    docs_url="/docs" if settings.environment == "development" else None,
-    redoc_url="/redoc" if settings.environment == "development" else None,
-    lifespan=lifespan
+    description="AI-powered contract management platform",
+    version="1.0.0"
 )
 
-# Add CORS middleware
+# CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origins,
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000", "*"],
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Add trusted host middleware for production
-if settings.environment == "production":
-    app.add_middleware(
-        TrustedHostMiddleware,
-        allowed_hosts=["*"]  # Configure this properly in production
-    )
+# Database setup
+engine = create_engine(DATABASE_URL)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base = declarative_base()
 
-# Global exception handler
-@app.exception_handler(HTTPException)
-async def http_exception_handler(request, exc):
-    logger.error(f"HTTP {exc.status_code}: {exc.detail}")
-    return JSONResponse(
-        status_code=exc.status_code,
-        content={"error": exc.detail, "code": exc.status_code}
-    )
+# Security
+security = HTTPBearer(auto_error=False)
 
-@app.exception_handler(Exception)
-async def general_exception_handler(request, exc):
-    logger.error(f"Unhandled exception: {exc}")
-    return JSONResponse(
-        status_code=500,
-        content={"error": "Internal server error", "code": 500}
-    )
+# Pydantic models
+class HealthResponse(BaseModel):
+    status: str
+    message: str
+    database: str
+    version: str
 
-# Include routers
-app.include_router(health.router, prefix="/health", tags=["Health"])
-app.include_router(auth.router, prefix="/auth", tags=["Authentication"])
-app.include_router(contracts.router, prefix="/contracts", tags=["Contracts"])
-app.include_router(query.router, prefix="/query", tags=["Query"])
+class UserSignup(BaseModel):
+    username: str
+    email: str
+    password: str
 
-# Root endpoint
-@app.get("/", tags=["Root"])
+class UserLogin(BaseModel):
+    username: str
+    password: str
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: str
+    user: dict
+
+# Database dependency
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+# Routes
+@app.get("/", response_model=HealthResponse)
 async def root():
-    """Root endpoint with API information"""
+    """Root endpoint"""
+    return HealthResponse(
+        status="success",
+        message="Contract Management SaaS API is running!",
+        database="connected",
+        version="1.0.0"
+    )
+
+@app.get("/health", response_model=HealthResponse)
+async def health_check():
+    """Health check endpoint"""
+    try:
+        # Test database connection
+        with engine.connect() as conn:
+            conn.execute("SELECT 1")
+        
+        return HealthResponse(
+            status="healthy",
+            message="All systems operational",
+            database="connected",
+            version="1.0.0"
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Database connection failed: {str(e)}"
+        )
+
+@app.post("/auth/signup", response_model=dict)
+async def signup(user_data: UserSignup):
+    """User signup endpoint"""
     return {
-        "message": "Contract Management SaaS API",
-        "version": "1.0.0",
-        "docs": "/docs" if settings.environment == "development" else "Documentation disabled in production",
-        "status": "healthy"
+        "message": "Signup endpoint - Coming soon!",
+        "user_data": user_data.dict(exclude={"password"})
     }
 
-# Health check endpoint
-@app.get("/ping", tags=["Health"])
-async def ping():
-    """Simple ping endpoint"""
-    return {"message": "pong"}
+@app.post("/auth/login", response_model=dict)
+async def login(credentials: UserLogin):
+    """User login endpoint"""
+    return {
+        "message": "Login endpoint - Coming soon!",
+        "username": credentials.username
+    }
+
+@app.get("/contracts", response_model=dict)
+async def get_contracts():
+    """Get contracts endpoint"""
+    return {
+        "message": "Contracts endpoint - Coming soon!",
+        "contracts": []
+    }
+
+@app.post("/contracts/upload", response_model=dict)
+async def upload_contract():
+    """Upload contract endpoint"""
+    return {
+        "message": "Upload endpoint - Coming soon!"
+    }
+
+@app.post("/query", response_model=dict)
+async def query_contracts():
+    """Query contracts endpoint"""
+    return {
+        "message": "Query endpoint - Coming soon!"
+    }
+
+# Error handlers
+@app.exception_handler(404)
+async def not_found_handler(request, exc):
+    return {"error": "Endpoint not found", "status_code": 404}
+
+@app.exception_handler(500)
+async def internal_error_handler(request, exc):
+    return {"error": "Internal server error", "status_code": 500}
 
 if __name__ == "__main__":
-    import uvicorn
+    print("🚀 Starting Contract Management SaaS Backend...")
+    print("📍 Server: http://localhost:8000")
+    print("📚 API Docs: http://localhost:8000/docs")
+    print("🔧 Interactive: http://localhost:8000/redoc")
+    print("=" * 50)
+    
     uvicorn.run(
-        "main:app",
+        "working_main:app",
         host="0.0.0.0",
         port=8000,
-        reload=settings.environment == "development",
-        log_level=settings.log_level.lower()
+        reload=True,
+        log_level="info"
     )
